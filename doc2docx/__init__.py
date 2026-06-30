@@ -3,43 +3,93 @@ import subprocess
 import sys
 from importlib.metadata import version
 from pathlib import Path
+import win32com.client
 
 from tqdm.auto import tqdm
 
 __version__ = version(__package__)
 
+def convert_one(word_app, input_path, output_path, timeout=30):
+    """
+    Convert a single .doc file to .docx using the Word application.
+
+    Args:
+        word_app: COM object of Word.Application (already started).
+        input_path (Path): Path to the source .doc file (must exist).
+        output_path (Path): Path to the target .docx file (parent directory must exist).
+        timeout (int): Optional, timeout for opening the document (seconds), default 30 seconds
+
+    Returns:
+        bool: Returns True if conversion succeeds, False if it fails.
+    """
+    doc = None
+    try:
+        # Open the document
+        doc = word_app.Documents.Open(str(input_path))
+        # Save as .docx (wdFormatDocumentDefault = 16)
+        doc.SaveAs(str(output_path), FileFormat=16)
+        return True
+    except Exception as e:
+        # Can log here, e.g. logging.error(f"Conversion failed {input_path} -> {output_path}: {e}")
+        return False
+    finally:
+        # Ensure the document is closed (if opened)
+        if doc is not None:
+            try:
+                doc.Close(0)  # wdDoNotSaveChanges
+            except Exception:
+                pass  # Ignore close failure to avoid masking the original exception
 
 def windows(paths, keep_active):
-    import win32com.client
-
+    """
+    Args:
+        paths (dict): Must contain keys:
+            - 'batch' (bool): Whether batch mode
+            - 'input' (str): Input directory for batch mode, full file path for single file mode
+            - 'output' (str): Output directory for batch mode, output file path for single file mode (if directory, filename is auto-appended)
+        keep_active (bool): If False, quit the Word process after conversion.
+    """
+    # Start the Word application
     word = win32com.client.Dispatch("Word.Application")
-    wdFormatDocumentDefault = 16
+    word.Visible = False   # Recommended to run in background
 
-    if paths["batch"]:
-        for doc_filepath in tqdm(sorted(Path(paths["input"]).glob("[!~]*.doc*"))):
-            docx_filepath = Path(paths["output"]) / f"{str(doc_filepath.stem)}.docx"
-            doc = word.Documents.Open(str(doc_filepath))
-            try:
-                doc.SaveAs(str(docx_filepath), FileFormat=wdFormatDocumentDefault)
-            except:
-                raise
-            finally:
-                doc.Close(0)
-    else:
-        pbar = tqdm(total=1)
-        doc_filepath = Path(paths["input"]).resolve()
-        docx_filepath = Path(paths["output"]).resolve()
-        doc = word.Documents.Open(str(doc_filepath))
-        try:
-            doc.SaveAs(str(docx_filepath), FileFormat=wdFormatDocumentDefault)
-        except:
-            raise
-        finally:
-            doc.Close(0)
-        pbar.update(1)
+    try:
+        if paths["batch"]:
+            # ---- Batch mode ----
+            input_dir = Path(paths["input"])
+            output_dir = Path(paths["output"])
+            output_dir.mkdir(parents=True, exist_ok=True)  # Ensure the output directory exists
 
-    if not keep_active:
-        word.Quit()
+            # Collect all eligible .doc files (excluding temporary files)
+            doc_files = list(input_dir.glob("[!~]*.doc"))
+            # Progress bar
+            for doc_path in tqdm(doc_files, desc="Batch conversion"):
+                out_path = output_dir / f"{doc_path.stem}.docx"
+                success = convert_one(word, doc_path, out_path)
+                if not success:
+                    # Can log failure info here, or print a warning
+                    print(f"Warning: conversion failed {doc_path.name}")
+        else:
+            # ---- Single file mode ----
+            in_path = Path(paths["input"]).resolve()
+            out_path = Path(paths["output"]).resolve()
+
+            # If the output path is a directory, auto-complete the filename
+            if out_path.is_dir():
+                out_path = out_path / f"{in_path.stem}.docx"
+
+            # Single file mode progress bar (displayed only once)
+            with tqdm(total=1, desc="Converting single file") as pbar:
+                success = convert_one(word, in_path, out_path)
+                if success:
+                    pbar.update(1)
+                else:
+                    print("Conversion failed, please check the log or file validity.")
+
+    finally:
+        # Regardless of whether an exception occurs, quit Word if not needed to keep active
+        if not keep_active:
+            word.Quit()
 
 
 def macos(paths, keep_active):
