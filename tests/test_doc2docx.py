@@ -1,11 +1,14 @@
+import shutil
+import subprocess
 import sys
 import types
+import zipfile
 from pathlib import Path
 
 import pytest
 
 import doc2docx
-from doc2docx import __version__, resolve_paths, windows
+from doc2docx import __version__, convert, libreoffice, resolve_paths, windows
 
 
 class FakeWord:
@@ -48,7 +51,7 @@ def word(monkeypatch):
 
 
 def test_version():
-    assert __version__ == "0.2.5"
+    assert __version__ == "0.3.0"
 
 
 def test_import_does_not_need_word():
@@ -95,3 +98,54 @@ def test_folder_converts_the_rest_then_reports_what_failed(word, tmp_path):
         windows(resolve_paths(tmp_path, None), keep_active=False)
     assert [Path(p).name for p in word.saved] == ["a.docx", "c.docx"]
     assert word.quit
+
+
+needs_libreoffice = pytest.mark.skipif(
+    sys.platform in ("win32", "darwin") or not shutil.which("soffice"),
+    reason="needs Linux and LibreOffice",
+)
+
+
+@pytest.fixture(scope="module")
+def real_doc(tmp_path_factory):
+    """A real Word 97 file, written by LibreOffice."""
+    folder = tmp_path_factory.mktemp("real")
+    (folder / "hello.txt").write_text("A real Word 97 document")
+    subprocess.run(
+        ["soffice", f"-env:UserInstallation={(folder / 'p').as_uri()}", "--headless"]
+        + ["--convert-to", "doc:MS Word 97", "--outdir", str(folder), str(folder / "hello.txt")],
+        check=True,
+        capture_output=True,
+    )
+    return folder / "hello.doc"
+
+
+def text_of(docx):
+    return zipfile.ZipFile(docx).read("word/document.xml").decode()
+
+
+@needs_libreoffice
+def test_linux_single_file(real_doc, tmp_path):
+    convert(real_doc, tmp_path / "renamed.docx")
+    assert "A real Word 97 document" in text_of(tmp_path / "renamed.docx")
+
+
+@needs_libreoffice
+def test_linux_folder(real_doc, tmp_path):
+    for name in ("a.doc", "with space.doc", "UPPER.DOC", "~$a.doc"):
+        shutil.copy(real_doc, tmp_path / name)
+    convert(tmp_path)
+    assert sorted(p.name for p in tmp_path.glob("*.docx")) == ["UPPER.docx", "a.docx", "with space.docx"]
+
+
+@needs_libreoffice
+def test_linux_reports_a_file_it_cannot_read(real_doc, tmp_path):
+    shutil.copy(real_doc, tmp_path / "good.doc")
+    with pytest.raises(RuntimeError, match=r"missing\.doc"):
+        libreoffice({"batch": False, "input": str(tmp_path / "missing.doc"), "output": str(tmp_path / "x.docx")})
+
+
+def test_linux_without_libreoffice_says_what_to_install(monkeypatch, tmp_path):
+    monkeypatch.setattr(shutil, "which", lambda name: None)
+    with pytest.raises(RuntimeError, match="Install it"):
+        libreoffice({"batch": True, "input": str(tmp_path), "output": str(tmp_path)})

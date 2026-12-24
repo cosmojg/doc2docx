@@ -1,6 +1,8 @@
 import json
+import shutil
 import subprocess
 import sys
+import tempfile
 from importlib.metadata import version
 from pathlib import Path
 
@@ -60,6 +62,50 @@ def windows(paths, keep_active):
         # Close Word even if something went wrong, unless asked to keep it open.
         if not keep_active:
             word.Quit()
+
+
+def libreoffice(paths):
+    """Convert with LibreOffice, for systems where Word doesn't run."""
+    soffice = shutil.which("soffice") or shutil.which("libreoffice")
+    if not soffice:
+        raise RuntimeError(
+            "Microsoft Word doesn't run on this system, so doc2docx uses LibreOffice"
+            " instead. Install it (for example, apt install libreoffice-writer) and"
+            " try again."
+        )
+
+    if paths["batch"]:
+        docs = sorted(Path(paths["input"]).glob("[!~]*.[dD][oO][cC]"))
+        targets = [Path(paths["output"]) / f"{doc.stem}.docx" for doc in docs]
+    else:
+        docs, targets = [Path(paths["input"])], [Path(paths["output"])]
+
+    failed = []
+    with tempfile.TemporaryDirectory() as temp:
+        for doc, target in tqdm(list(zip(docs, targets))):
+            # Its own profile folder, so this works while LibreOffice is already open.
+            result = subprocess.run(
+                [
+                    soffice,
+                    f"-env:UserInstallation={(Path(temp) / 'profile').as_uri()}",
+                    "--headless",
+                    "--convert-to",
+                    "docx",
+                    "--outdir",
+                    temp,
+                    str(doc),
+                ],
+                capture_output=True,
+                text=True,
+            )
+            # LibreOffice reports success even when it couldn't read the file.
+            made = Path(temp) / f"{doc.stem}.docx"
+            if made.exists():
+                shutil.move(str(made), str(target))
+            else:
+                failed.append(f"{doc.name} ({(result.stderr or result.stdout).strip()})")
+    if failed:
+        raise RuntimeError("Could not convert: " + ", ".join(failed))
 
 
 def macos(paths, keep_active):
@@ -137,12 +183,7 @@ def convert(input_path, output_path=None, keep_active=False):
     elif sys.platform == "win32":
         return windows(paths, keep_active)
     else:
-        raise NotImplementedError(
-            (
-                "doc2docx is not implemented for linux as it requires Microsoft Word to"
-                " be installed"
-            ),
-        )
+        return libreoffice(paths)
 
 
 def cli():
