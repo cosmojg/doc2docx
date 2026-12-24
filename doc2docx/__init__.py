@@ -122,6 +122,15 @@ def resolve_paths(input_path, output_path):
 
 
 def convert(input_path, output_path=None, keep_active=False):
+    """
+    Convert a .doc file, or every .doc file in a folder, to .docx.
+
+    Args:
+        input_path: The .doc file or the folder to convert.
+        output_path: A .docx file name, or a folder that already exists. If you leave it
+            out, the new files go next to the originals.
+        keep_active: Leave Word open afterwards.
+    """
     paths = resolve_paths(input_path, output_path)
     if sys.platform == "darwin":
         return macos(paths, keep_active)

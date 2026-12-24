@@ -73,6 +73,10 @@ convert("my_doc_folder/")
 
 See CLI docs above (or in `doc2docx --help`) for all the different invocations. It is the same for the CLI and python library.
 
+## macOS keeps asking for permission
+
+Try giving Microsoft Word **Full Disk Access** in System Settings, under Privacy & Security. Thanks to [@MustafaaYilmas](https://github.com/MustafaaYilmas), who worked this out in [#1](https://github.com/cosmojg/doc2docx/issues/1).
+
 ## Jupyter Notebook
 
 If you are using this in the context of jupyter notebook, you will need `ipywidgets` for the tqdm progress bar to render properly.
