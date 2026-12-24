@@ -4,9 +4,9 @@
 
 [中文](README_CN.md)
 
-Convert `doc` to `docx` on Windows or macOS directly using Microsoft Word (**must be installed**).
+Convert `doc` to `docx` using Microsoft Word on Windows and macOS, or LibreOffice on Linux. Whichever one you use **must be installed**.
 
-On Windows, this is implemented via [`win32com`](https://pypi.org/project/pywin32/) while on macOS this is implemented via [JXA](https://github.com/JXA-Cookbook/JXA-Cookbook) (Javascript for Automation, aka AppleScript in JS).
+On Windows, this is implemented via [`win32com`](https://pypi.org/project/pywin32/) while on macOS this is implemented via [JXA](https://github.com/JXA-Cookbook/JXA-Cookbook) (Javascript for Automation, aka AppleScript in JS). On Linux, it runs [LibreOffice](https://www.libreoffice.org/) in the background. LibreOffice lays some documents out a little differently than Word does, so check anything where the layout matters.
 
 ## Install
 
