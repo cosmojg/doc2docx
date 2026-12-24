@@ -1,6 +1,8 @@
 # doc2docx
 
-[](https://pypi.org/project/doc2docx/)https://img.shields.io/pypi/v/doc2docx
+[![PyPI](https://img.shields.io/pypi/v/doc2docx)](https://pypi.org/project/doc2docx/)
+
+[English](README.md)
 
 直接在 Windows 或 macOS 上使用 Microsoft Word（**必须已安装**）将 `doc` 文件转换为 `docx` 格式。
 

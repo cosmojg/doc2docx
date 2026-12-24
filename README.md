@@ -2,6 +2,8 @@
 
 [![PyPI](https://img.shields.io/pypi/v/doc2docx)](https://pypi.org/project/doc2docx/)
 
+[中文](README_CN.md)
+
 Convert `doc` to `docx` on Windows or macOS directly using Microsoft Word (**must be installed**).
 
 On Windows, this is implemented via [`win32com`](https://pypi.org/project/pywin32/) while on macOS this is implemented via [JXA](https://github.com/JXA-Cookbook/JXA-Cookbook) (Javascript for Automation, aka AppleScript in JS).

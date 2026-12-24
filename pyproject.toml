@@ -7,7 +7,7 @@ readme = "README.md"
 packages = [{include = "doc2docx"}]
 license = "MIT"
 homepage = "https://github.com/cosmojg/doc2docx"
-repository = "https://github.com/Harvey-Walker/doc2docx"
+repository = "https://github.com/cosmojg/doc2docx"
 classifiers = [
 	"Operating System :: MacOS",
 	"Environment :: MacOS X",
