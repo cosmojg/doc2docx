@@ -2,6 +2,8 @@
 
 [![PyPI](https://img.shields.io/pypi/v/doc2docx)](https://pypi.org/project/doc2docx/)
 
+[中文](README_CN.md)
+
 Convert `doc` to `docx` on Windows or macOS directly using Microsoft Word (**must be installed**).
 
 On Windows, this is implemented via [`win32com`](https://pypi.org/project/pywin32/) while on macOS this is implemented via [JXA](https://github.com/JXA-Cookbook/JXA-Cookbook) (Javascript for Automation, aka AppleScript in JS).
@@ -70,6 +72,10 @@ convert("my_doc_folder/")
 ```
 
 See CLI docs above (or in `doc2docx --help`) for all the different invocations. It is the same for the CLI and python library.
+
+## macOS keeps asking for permission
+
+Try giving Microsoft Word **Full Disk Access** in System Settings, under Privacy & Security. Thanks to [@MustafaaYilmas](https://github.com/MustafaaYilmas), who worked this out in [#1](https://github.com/cosmojg/doc2docx/issues/1).
 
 ## Jupyter Notebook
 

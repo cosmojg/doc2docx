@@ -8,38 +8,58 @@ from tqdm.auto import tqdm
 
 __version__ = version(__package__)
 
+WD_FORMAT_DOCUMENT_DEFAULT = 16
+
+
+def convert_one(word_app, input_path, output_path):
+    """
+    Convert a single .doc file to .docx using the Word application.
+
+    Args:
+        word_app: COM object of Word.Application (already started).
+        input_path (Path): Path to the source .doc file (must exist).
+        output_path (Path): Path to the target .docx file (parent directory must exist).
+
+    Raises whatever Word raises. The original document is closed either way.
+    """
+    doc = word_app.Documents.Open(str(input_path))
+    try:
+        doc.SaveAs(str(output_path), FileFormat=WD_FORMAT_DOCUMENT_DEFAULT)
+    finally:
+        doc.Close(0)  # wdDoNotSaveChanges
+
 
 def windows(paths, keep_active):
-    import win32com.client
+    """
+    Args:
+        paths (dict): Must contain keys:
+            - 'batch' (bool): Whether batch mode
+            - 'input' (str): Input directory for batch mode, full file path for single file mode
+            - 'output' (str): Output directory for batch mode, output file path for single file mode
+        keep_active (bool): If False, quit the Word process after conversion.
+    """
+    import win32com.client  # only installed on Windows
 
     word = win32com.client.Dispatch("Word.Application")
-    wdFormatDocumentDefault = 16
-
-    if paths["batch"]:
-        for doc_filepath in tqdm(sorted(Path(paths["input"]).glob("[!~]*.doc*"))):
-            docx_filepath = Path(paths["output"]) / f"{str(doc_filepath.stem)}.docx"
-            doc = word.Documents.Open(str(doc_filepath))
-            try:
-                doc.SaveAs(str(docx_filepath), FileFormat=wdFormatDocumentDefault)
-            except:
-                raise
-            finally:
-                doc.Close(0)
-    else:
-        pbar = tqdm(total=1)
-        doc_filepath = Path(paths["input"]).resolve()
-        docx_filepath = Path(paths["output"]).resolve()
-        doc = word.Documents.Open(str(doc_filepath))
-        try:
-            doc.SaveAs(str(docx_filepath), FileFormat=wdFormatDocumentDefault)
-        except:
-            raise
-        finally:
-            doc.Close(0)
-        pbar.update(1)
-
-    if not keep_active:
-        word.Quit()
+    try:
+        if paths["batch"]:
+            failed = []
+            # Only .doc files, so that converting a folder twice leaves the .docx files alone.
+            for doc_path in tqdm(sorted(Path(paths["input"]).glob("[!~]*.doc"))):
+                try:
+                    convert_one(word, doc_path, Path(paths["output"]) / f"{doc_path.stem}.docx")
+                except Exception as error:  # one bad file shouldn't stop the rest
+                    failed.append(f"{doc_path.name} ({error})")
+            if failed:
+                raise RuntimeError("Could not convert: " + ", ".join(failed))
+        else:
+            with tqdm(total=1) as pbar:
+                convert_one(word, Path(paths["input"]), Path(paths["output"]))
+                pbar.update(1)
+    finally:
+        # Close Word even if something went wrong, unless asked to keep it open.
+        if not keep_active:
+            word.Quit()
 
 
 def macos(paths, keep_active):
@@ -102,6 +122,15 @@ def resolve_paths(input_path, output_path):
 
 
 def convert(input_path, output_path=None, keep_active=False):
+    """
+    Convert a .doc file, or every .doc file in a folder, to .docx.
+
+    Args:
+        input_path: The .doc file or the folder to convert.
+        output_path: A .docx file name, or a folder that already exists. If you leave it
+            out, the new files go next to the originals.
+        keep_active: Leave Word open afterwards.
+    """
     paths = resolve_paths(input_path, output_path)
     if sys.platform == "darwin":
         return macos(paths, keep_active)
@@ -135,7 +164,7 @@ def cli():
         doc2docx myfolder/
 
     Convert single doc file with explicit output filepath:
-        doc2docx input.doc output.doc
+        doc2docx input.doc output.docx
 
     Convert single doc file and output to a different explicit folder:
         doc2docx input.doc output_dir/
